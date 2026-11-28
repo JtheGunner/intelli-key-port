@@ -419,11 +419,14 @@ Extended key codes (`#100XXXX`) are decoded to their character and mapped to a V
 
 | Input Character | Physical Key (Scan Code) | Notes / Region          |
 |:----------------|:-------------------------|:------------------------|
-| `§` / `°`       | `[Backquote]`            | Swiss / German Top-Left |
-| `<` / `>`       | `[IntlBackslash]`        | ISO Extra Key           |
+| `§` / `°`       | `[Backquote]` · macOS: `[IntlBackslash]` | Swiss / German Top-Left |
+| `<` / `>`       | `[IntlBackslash]` · macOS: `[Backquote]` | ISO Extra Key           |
 | `ä`             | `[Quote]`                | German Umlaut           |
 | `ö`             | `[Semicolon]`            | German Umlaut           |
 | `ü`             | `[BracketLeft]`          | German Umlaut           |
+
+> [!NOTE]
+> **macOS ISO keyboards** report the `§` key and the `<` key with swapped scan codes, so the port swaps the two tokens when it runs on macOS.
 
 > [!NOTE]
 > **Adding Missing Keys**  

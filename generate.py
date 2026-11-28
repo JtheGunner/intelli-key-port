@@ -93,6 +93,20 @@ EXTENDED_CHAR_KEY = {
     "é": "[Digit2]", "è": "[Digit7]", "à": "[Digit0]",          # Swiss French / AZERTY
 }
 
+# macOS reports the two physical ISO keys left of "1" and left of "Y"/"Z" with
+# swapped scan codes, so on macOS "§" arrives as [IntlBackslash] and "<" as
+# [Backquote]. Linux and Windows keep the PC assignment above.
+_MACOS_ISO_SWAP = {"[Backquote]": "[IntlBackslash]", "[IntlBackslash]": "[Backquote]"}
+
+
+def extended_char_key(ch: str, platform: str | None = None) -> str | None:
+    """VS Code scan-code token for an extended-key-code character, or None if unmapped."""
+    token = EXTENDED_CHAR_KEY.get(ch)
+    if token and (platform or sys.platform) == "darwin":
+        return _MACOS_ISO_SWAP.get(token, token)
+    return token
+
+
 MODIFIERS = {"ctrl", "control", "shift", "alt", "meta"}
 MOD_TRANSLATE = {"meta": "cmd", "control": "ctrl"}  # ctrl/shift/alt pass through unchanged
 
@@ -390,7 +404,7 @@ def translate_token(tok: str, key_map: dict[str, str | None]) -> str | None:
                 ch = chr(int(p[1:], 16) & 0xFFFF)
             except ValueError:
                 return None
-            key = EXTENDED_CHAR_KEY.get(ch) or key_map.get(ch) or (ch if ch.isprintable() and len(ch) == 1 and not ch.isspace() else None)
+            key = extended_char_key(ch) or key_map.get(ch) or (ch if ch.isprintable() and len(ch) == 1 and not ch.isspace() else None)
         elif len(low) == 1 and low.isalnum():
             key = low
         elif low in key_map:
