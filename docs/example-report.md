@@ -8,16 +8,14 @@ the stock IntelliJ `$default` keymap. Regenerate with:  cp report.md docs/exampl
 
 - source file: `source/default.xml`
 - source actions parsed: **485**
-- generated entries: **141**
+- generated entries: **124**
 - curated layers: `overrides.jsonc`
-- curated entries: **4**
-- total in keybindings.generated.json: **145**
+- curated entries: **6**
+- total in keybindings.generated.json: **130**
 
-## Key conflicts - resolved by keymap order (earlier action wins)  (1)
+## Key conflicts - resolved by keymap order (earlier action wins)  (0)
 
-```
-ctrl+e   keep workbench.action.openRecent   drop workbench.action.openPreviousEditorFromHistory
-```
+_none_
 
 ## Key conflicts - no winner picked (resolve in a layer)  (0)
 
@@ -27,42 +25,29 @@ _none_
 
 _none_
 
-## Mapped -> emitted  (142)
+## Mapped -> emitted  (124)
 
 ```
 acceptAlternativeSelectedSuggestion  <-  tab  (EditorChooseLookupItemReplace)
 acceptSelectedSuggestion  <-  ctrl+shift+enter  (EditorCompleteStatement)
 breadcrumbs.focus  <-  alt+home  (ShowNavBar)
 copyFilePath  <-  ctrl+shift+c  (CopyPaths)
-cursorBottom  <-  ctrl+end  (EditorTextEnd)
 cursorBottom  <-  ctrl+pagedown  (EditorMoveToPageBottom)
 cursorBottomSelect  <-  ctrl+shift+pagedown  (EditorMoveToPageBottomWithSelection)
 cursorLineEnd  <-  end  (EditorLineEnd)
 cursorLineEndSelect  <-  shift+end  (EditorLineEndWithSelection)
 cursorLineStart  <-  home  (EditorLineStart)
 cursorLineStartSelect  <-  shift+home  (EditorLineStartWithSelection)
-cursorTop  <-  ctrl+home  (EditorTextStart)
 cursorTop  <-  ctrl+pageup  (EditorMoveToPageTop)
 cursorTopSelect  <-  ctrl+shift+pageup  (EditorMoveToPageTopWithSelection)
 cursorUndo  <-  shift+alt+j  (UnselectPreviousOccurrence)
-cursorWordLeft  <-  ctrl+left  (EditorPreviousWord)
-cursorWordLeftSelect  <-  ctrl+shift+left  (EditorPreviousWordWithSelection)
-cursorWordRight  <-  ctrl+right  (EditorNextWord)
-cursorWordRightSelect  <-  ctrl+shift+right  (EditorNextWordWithSelection)
-deleteWordLeft  <-  ctrl+backspace  (EditorDeleteToWordStart)
-deleteWordRight  <-  ctrl+delete  (EditorDeleteToWordEnd)
 editor.action.addSelectionToNextFindMatch  <-  alt+j  (SelectNextOccurrence)
 editor.action.blockComment  <-  ctrl+shift+/  (CommentByBlockComment)
 editor.action.blockComment  <-  ctrl+shift+numpad_divide  (CommentByBlockComment)
-editor.action.clipboardCopyAction  <-  ctrl+c  ($Copy)
 editor.action.clipboardCopyAction  <-  ctrl+insert  ($Copy)
-editor.action.clipboardCutAction  <-  ctrl+x  ($Cut)
 editor.action.clipboardCutAction  <-  shift+delete  ($Cut)
-editor.action.clipboardPasteAction  <-  ctrl+v  ($Paste)
-editor.action.clipboardPasteAction  <-  shift+insert  ($Paste)
 editor.action.codeAction  <-  ctrl+alt+m  (ExtractMethod)
 editor.action.codeAction  <-  ctrl+alt+v  (IntroduceVariable)
-editor.action.commentLine  <-  ctrl+/  (CommentByLineComment)
 editor.action.commentLine  <-  ctrl+numpad_divide  (CommentByLineComment)
 editor.action.copyLinesDownAction  <-  ctrl+d  (EditorDuplicate)
 editor.action.deleteLines  <-  ctrl+y  (EditorDeleteLine)
@@ -120,14 +105,12 @@ lineBreakInsert  <-  ctrl+enter  (EditorSplitLine)
 merge-conflict.accept.current  <-  ctrl+alt+r  (Diff.ApplyLeftSide)
 merge-conflict.accept.incoming  <-  ctrl+alt+a  (Diff.ApplyRightSide)
 outline.focus  <-  alt+7  (ActivateStructureToolWindow)
-redo  <-  ctrl+shift+z  ($Redo)
 redo  <-  shift+alt+backspace  ($Redo)
 references-view.findReferences  <-  alt+f7  (FindUsages)
 references-view.showCallHierarchy  <-  ctrl+alt+h  (CallHierarchy)
 scrollLineDown  <-  ctrl+down  (EditorScrollDown)
 scrollLineUp  <-  ctrl+up  (EditorScrollUp)
 undo  <-  alt+backspace  ($Undo)
-undo  <-  ctrl+z  ($Undo)
 workbench.action.closeActiveEditor  <-  ctrl+f4  (CloseContent)
 workbench.action.compareEditor.previousChange  <-  shift+f7  (PreviousDiff)
 workbench.action.debug.continue  <-  f9  (Resume)
@@ -136,9 +119,8 @@ workbench.action.debug.stepOut  <-  shift+f8  (StepOut)
 workbench.action.debug.stepOver  <-  f8  (StepOver)
 workbench.action.files.newUntitledFile  <-  alt+insert  (Generate)
 workbench.action.files.newUntitledFile  <-  ctrl+shift+alt+insert  (NewScratchFile)
-workbench.action.files.saveAll  <-  ctrl+s  (SaveAll)
+workbench.action.files.save  <-  ctrl+s  (SaveAll)
 workbench.action.files.showOpenedFileInNewWindow  <-  shift+f4  (EditSourceInNewWindow)
-workbench.action.findInFiles  <-  ctrl+shift+f  (FindInPath)
 workbench.action.gotoSymbol  <-  ctrl+f12  (FileStructurePopup)
 workbench.action.gotoSymbol  <-  ctrl+shift+alt+n  (GotoSymbol)
 workbench.action.maximizeEditor  <-  ctrl+shift+f12  (HideAllWindows)
@@ -148,8 +130,6 @@ workbench.action.navigateToLastEditLocation  <-  ctrl+shift+backspace  (JumpToLa
 workbench.action.nextEditor  <-  alt+right  (NextTab)
 workbench.action.nextEditor  <-  shift+alt+right  (NextEditorTab)
 workbench.action.openGlobalSettings  <-  ctrl+alt+s  (ShowSettings)
-workbench.action.openPreviousEditorFromHistory  <-  ctrl+e  (RecentFiles)
-workbench.action.openRecent  <-  ctrl+e  (RecentFiles)
 workbench.action.previousEditor  <-  alt+left  (PreviousTab)
 workbench.action.previousEditor  <-  shift+alt+left  (PreviousEditorTab)
 workbench.action.quickOpen  <-  ctrl+shift+n  (GotoFile)
@@ -174,7 +154,7 @@ workbench.view.scm  <-  alt+9  (ActivateVersionControlToolWindow)
 workbench.view.search  <-  alt+3  (ActivateFindToolWindow)
 ```
 
-## Already covered by base / extension (skipped)  (24)
+## Already covered by base / extension (skipped)  (42)
 
 ```
 CodeFloatingToolbar.GotoNextMenu  (explicitly dropped by overrides.jsonc)
@@ -191,16 +171,34 @@ SearchEverywhere.PrevTab  (explicitly dropped by overrides.jsonc)
 StepInto  (explicitly dropped by overrides.jsonc)
 Terminal.ClearPrompt  (explicitly dropped by overrides.jsonc)
 acceptSelectedSuggestion  <-  enter  (EditorChooseLookupItem)
+cursorBottom  <-  ctrl+end  (EditorTextEnd)
 cursorPageDown  <-  pagedown  (EditorPageDown)
 cursorPageDownSelect  <-  shift+pagedown  (EditorPageDownWithSelection)
 cursorPageUp  <-  pageup  (EditorPageUp)
 cursorPageUpSelect  <-  shift+pageup  (EditorPageUpWithSelection)
+cursorTop  <-  ctrl+home  (EditorTextStart)
+cursorWordLeft  <-  ctrl+left  (EditorPreviousWord)
+cursorWordLeftSelect  <-  ctrl+shift+left  (EditorPreviousWordWithSelection)
+cursorWordRight  <-  ctrl+right  (EditorNextWord)
+cursorWordRightSelect  <-  ctrl+shift+right  (EditorNextWordWithSelection)
+deleteWordLeft  <-  ctrl+backspace  (EditorDeleteToWordStart)
+deleteWordRight  <-  ctrl+delete  (EditorDeleteToWordEnd)
+editor.action.clipboardCopyAction  <-  ctrl+c  ($Copy)
+editor.action.clipboardCutAction  <-  ctrl+x  ($Cut)
+editor.action.clipboardPasteAction  <-  ctrl+v  ($Paste)
+editor.action.clipboardPasteAction  <-  shift+insert  ($Paste)
+editor.action.commentLine  <-  ctrl+/  (CommentByLineComment)
 editor.action.marker.next  <-  f2  (GotoNextError)
 editor.action.marker.prev  <-  shift+f2  (GotoPreviousError)
 editor.action.nextMatchFindAction  <-  f3  (FindNext)
 editor.action.previousMatchFindAction  <-  shift+f3  (FindPrevious)
 editor.action.triggerSuggest  <-  ctrl+space  (CodeCompletion)
+redo  <-  ctrl+shift+z  ($Redo)
+undo  <-  ctrl+z  ($Undo)
+workbench.action.findInFiles  <-  ctrl+shift+f  (FindInPath)
 workbench.action.gotoLine  <-  ctrl+g  (GotoLine)
+workbench.action.openPreviousEditorFromHistory  <-  ctrl+e  (RecentFiles)
+workbench.action.openRecent  <-  ctrl+e  (RecentFiles)
 ```
 
 ## No VS Code command mapping (fell through to extension / lost)  (328)
