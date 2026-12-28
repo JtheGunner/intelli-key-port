@@ -210,6 +210,37 @@ class Main(Env):
         _, _, err = self.run_main("--only", "AndroidStudio")
         self.assertNotIn("unknown editor name", err)
 
+    def test_known_but_not_installed_jetbrains_name_gets_own_hint(self):
+        self.ide("AndroidStudio2026.2.2")
+        for name in ("PhpStorm", "phpstorm", "PhpStorm2025.3", "PyCharmCE"):
+            with self.subTest(name=name):
+                rc, _, err = self.run_main("--only", name)
+                self.assertEqual(rc, 1)
+                self.assertNotIn("unknown editor name", err)
+                self.assertIn(f"JetBrains IDE not installed: {name}", err)
+
+    def test_name_merely_starting_with_a_product_is_unknown(self):
+        _, _, err = self.run_main("--only", "PhpStormy")
+        self.assertIn("unknown editor name: PhpStormy", err)
+
+    def test_only_jetbrains_found_points_to_only_flag(self):
+        shutil.rmtree(self.vscode_user.parent)
+        ides = [self.ide("AndroidStudio2026.2.2"), self.ide("PhpStorm2025.3")]
+        rc, out, _ = self.run_main()
+        self.assertEqual(rc, 0)
+        for ide in ides:
+            self.assertIn(f"--only {ide.name}", out)
+            self.assertFalse((ide / "keymaps").exists())
+
+    def test_empty_pick_with_vscode_present_keeps_short_message(self):
+        self.ide("AndroidStudio2026.2.2")
+        with unittest.mock.patch.object(install, "choose", lambda *a, **k: []):
+            self.force_stdin_tty()
+            rc, out, _ = self.run_main(tty=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("no IDE selected - nothing to do.", out)
+        self.assertNotIn("--only", out)
+
     def test_vscode_only_flow_unchanged(self):
         (self.vscode_user / "keybindings.json").write_text("old", encoding="utf-8")
         rc, out, _ = self.run_main()

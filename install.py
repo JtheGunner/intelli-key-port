@@ -125,6 +125,13 @@ def target_matches(folder: str, wanted: set[str]) -> bool:
     return any(folder == w or folder.lower().startswith(w.lower()) for w in wanted)
 
 
+def is_jetbrains_name(name: str) -> bool:
+    """True if `name` is a known JetBrains product, with or without a version."""
+    return re.fullmatch(
+        rf"(?:{'|'.join(resolve_keymap.CONFIG_DIR_PREFIXES)})(?:\d[\d.]*)?",
+        name, re.IGNORECASE) is not None
+
+
 def select_targets(targets, args, default=None, preselected=None):
     """Let the user pick from `targets` interactively; return the kept subset.
 
@@ -176,7 +183,12 @@ def main(argv: list[str] | None = None) -> int:
     jetbrains_all = discover_jetbrains_targets()
     jetbrains = [t for t in jetbrains_all if wanted is None or target_matches(t[0], wanted)]
     for name in sorted(wanted or ()):
-        if name not in EDITORS and not any(target_matches(t[0], {name}) for t in jetbrains_all):
+        if name in EDITORS or any(target_matches(t[0], {name}) for t in jetbrains_all):
+            continue
+        if is_jetbrains_name(name):
+            print(f"JetBrains IDE not installed: {name} (no config dir found - "
+                  "if it is installed, start it once)", file=sys.stderr)
+        else:
             print(f"unknown editor name: {name}", file=sys.stderr)
 
     candidates = vscode + jetbrains
@@ -194,6 +206,11 @@ def main(argv: list[str] | None = None) -> int:
         preselected=[i for i, t in enumerate(candidates) if t in vscode])
     if selected is None:
         print("nothing selected - aborted.")
+        return 0
+    if not selected and not vscode:
+        print("nothing written - JetBrains IDEs are only installed into on request. Use:")
+        for folder, _label, _dst in jetbrains:
+            print(f"  --only {folder}")
         return 0
     if not selected:
         print("no IDE selected - nothing to do.")
