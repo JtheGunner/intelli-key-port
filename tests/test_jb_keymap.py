@@ -7,6 +7,9 @@ Tests for rendering and installing a resolved keymap into a JetBrains IDE.
 
 from __future__ import annotations
 
+import contextlib
+import io
+import os
 import shutil
 import sys
 import tempfile
@@ -73,28 +76,56 @@ class Render(unittest.TestCase):
 
 
 class FindResolvedFile(unittest.TestCase):
+    def find(self, explicit, source_dir: Path):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            path = jb_keymap.find_resolved_file(explicit, source_dir)
+        return path, err.getvalue()
+
     def test_single_file_is_used(self):
         d = _tmpdir(self)
-        (d / "a.resolved.xml").write_text("x")
-        (d / "default.xml").write_text("x")
-        self.assertEqual(jb_keymap.find_resolved_file(None, d), d / "a.resolved.xml")
+        (d / "a.resolved.xml").write_text(RESOLVED)
+        (d / "default.xml").write_text(RESOLVED)
+        self.assertEqual(self.find(None, d), (d / "a.resolved.xml", ""))
 
     def test_none_found_exits(self):
         with self.assertRaises(SystemExit):
             jb_keymap.find_resolved_file(None, _tmpdir(self))
 
-    def test_several_files_exit_and_list_them(self):
+    def test_several_files_use_newest_and_note_the_others(self):
         d = _tmpdir(self)
-        (d / "a.resolved.xml").write_text("x")
-        (d / "b.resolved.xml").write_text("x")
+        for name, mtime in (("a", 1000), ("b", 3000), ("c", 2000)):
+            f = d / f"{name}.resolved.xml"
+            f.write_text(RESOLVED)
+            os.utime(f, (mtime, mtime))
+        path, err = self.find(None, d)
+        self.assertEqual(path, d / "b.resolved.xml")
+        self.assertIn("using newest 'b.resolved.xml'", err)
+        self.assertIn("ignoring: a.resolved.xml, c.resolved.xml", err)
+
+    def test_invalid_files_are_skipped(self):
+        d = _tmpdir(self)
+        for name, text, mtime in (("a", RESOLVED, 1000), ("b", "not xml", 2000),
+                                  ("c", "<other/>", 3000)):
+            f = d / f"{name}.resolved.xml"
+            f.write_text(text)
+            os.utime(f, (mtime, mtime))
+        self.assertEqual(self.find(None, d), (d / "a.resolved.xml", ""))
+
+    def test_only_invalid_or_raw_files_exit(self):
+        d = _tmpdir(self)
+        (d / "a.resolved.xml").write_text("not xml")
+        (d / "export.xml").write_text(RESOLVED)
         with self.assertRaises(SystemExit) as cm:
-            jb_keymap.find_resolved_file(None, d)
-        self.assertIn("a.resolved.xml", str(cm.exception))
-        self.assertIn("b.resolved.xml", str(cm.exception))
+            self.find(None, d)
+        self.assertIn("no *.resolved.xml", str(cm.exception))
 
     def test_explicit_path_wins(self):
         f = _resolved_file(self)
-        self.assertEqual(jb_keymap.find_resolved_file(str(f), _tmpdir(self)), f)
+        d = _tmpdir(self)
+        for name in ("a", "b"):
+            (d / f"{name}.resolved.xml").write_text(RESOLVED)
+        self.assertEqual(self.find(str(f), d), (f, ""))
 
     def test_explicit_missing_exits(self):
         with self.assertRaises(SystemExit):

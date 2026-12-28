@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import shutil
 import sys
 import tempfile
@@ -185,6 +186,21 @@ class Main(Env):
         self.empty_source_dir()
         with self.assertRaises(SystemExit):
             self.run_main("--only", "PhpStorm", resolved=False)
+
+    def test_several_resolved_files_install_the_newest(self):
+        ide = self.ide("PhpStorm2026.3")
+        self.empty_source_dir()
+        source = install.ROOT / "source"
+        source.mkdir()
+        for name, mtime in (("Alpha", 1000), ("Beta", 2000)):
+            f = source / f"{name}.resolved.xml"
+            f.write_text(RESOLVED.replace("macOS", name), encoding="utf-8")
+            os.utime(f, (mtime, mtime))
+        rc, _, err = self.run_main("--only", "PhpStorm", resolved=False)
+        self.assertEqual(rc, 0)
+        self.assertEqual([p.name for p in (ide / "keymaps").iterdir()], ["Beta-ported.xml"])
+        self.assertIn("using newest 'Beta.resolved.xml'", err)
+        self.assertIn("ignoring: Alpha.resolved.xml", err)
 
     def test_picker_preselects_only_vscode_family_targets(self):
         self.ide("AndroidStudio2026.2.2")

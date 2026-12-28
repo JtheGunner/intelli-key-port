@@ -166,7 +166,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="source keybindings file (default: keybindings.generated.json)")
     ap.add_argument("--resolved", metavar="PATH",
                     help="resolved keymap for JetBrains targets "
-                         "(default: the only source/*.resolved.xml)")
+                         "(default: the newest source/*.resolved.xml)")
     ap.add_argument("--only", action="append", metavar="NAME",
                     help="restrict to this editor config-folder name or JetBrains "
                          "config-dir name / product prefix, e.g. Code, PhpStorm, "
