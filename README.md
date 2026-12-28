@@ -258,8 +258,15 @@ Point at an explicit IDE **config** directory (the one holding
 Install into just these targets (repeatable). VS Code-family names are the
 config-folder names: `Code`, `Code - Insiders`, `VSCodium`, `Cursor`, `Windsurf`,
 `Antigravity`, `Antigravity IDE`. JetBrains IDEs and Android Studio are named by
-config dir (`AndroidStudio2026.2.2`) or product prefix (`PhpStorm` = every
+config dir (`AndroidStudio2026.2.2`) or product name (`PhpStorm` = every
 installed version). Also skips the picker.
+
+One rule for all targets: the name must be the full folder name or the full
+product name (the folder name up to its version number); case is ignored.
+Partial names do not match: `Code` leaves `Code - Insiders` alone, `PyCharm`
+leaves `PyCharmCE` alone, and `PhpStorm2025` matches nothing. IntelliJ IDEA is
+`IntelliJIdea` (Ultimate) or `IdeaIC` (Community), not `Idea`. An unknown name
+prints a warning listing the targets found; the other names are still installed.
 
 </td></tr>
 <tr><td>

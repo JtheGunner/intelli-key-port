@@ -114,11 +114,41 @@ class Discovery(Env):
         self.ide("PhpStorm2026.1")
         self.assertEqual(len(install.discover_jetbrains_targets()), 2)
 
-    def test_target_matches_prefix_and_exact(self):
-        self.assertTrue(install.target_matches("PhpStorm2025.3", {"PhpStorm"}))
-        self.assertTrue(install.target_matches("PhpStorm2026.1", {"phpstorm"}))
-        self.assertTrue(install.target_matches("AndroidStudio2026.2.2", {"AndroidStudio2026.2.2"}))
-        self.assertFalse(install.target_matches("AndroidStudio2026.2.2", {"Code"}))
+
+class TargetMatches(unittest.TestCase):
+    def assert_matches(self, folder: str, value: str) -> None:
+        self.assertTrue(install.target_matches(folder, {value}), (folder, value))
+
+    def assert_no_match(self, folder: str, value: str) -> None:
+        self.assertFalse(install.target_matches(folder, {value}), (folder, value))
+
+    def test_full_folder_name_ignores_case(self):
+        self.assert_matches("Code", "code")
+        self.assert_matches("Code - Insiders", "code - insiders")
+        self.assert_matches("AndroidStudio2026.2.2", "androidstudio2026.2.2")
+
+    def test_product_name_matches_every_version(self):
+        for folder in ("PhpStorm2025.3", "PhpStorm2026.1"):
+            self.assert_matches(folder, "PhpStorm")
+            self.assert_matches(folder, "phpstorm")
+
+    def test_partial_names_do_not_match(self):
+        for folder, value in (
+            ("Code - Insiders", "Code"), ("PyCharmCE2025.3", "PyCharm"),
+            ("Rider2025.3", "R"), ("RustRover2025.3", "R"),
+            ("IdeaIC2025.3", "Idea"), ("IntelliJIdea2025.3", "Idea"),
+        ):
+            self.assert_no_match(folder, value)
+
+    def test_partial_version_does_not_match(self):
+        self.assert_no_match("PhpStorm2025.3", "PhpStorm2025")
+
+    def test_empty_value_matches_nothing(self):
+        for folder in ("Code", "PhpStorm2025.3"):
+            self.assert_no_match(folder, "")
+
+    def test_any_wanted_value_is_enough(self):
+        self.assertTrue(install.target_matches("PhpStorm2025.3", {"Code", "PhpStorm"}))
 
 
 class Main(Env):
@@ -156,7 +186,7 @@ class Main(Env):
         self.assertEqual(len([n for n in names if ".xml.bak-" in n]), 1, names)
         self.assertIn("macOS-ported.xml", names)
 
-    def test_two_versions_both_installed_by_prefix(self):
+    def test_two_versions_both_installed_by_product_name(self):
         a, b = self.ide("PhpStorm2025.3"), self.ide("PhpStorm2026.1")
         self.run_main("--only", "PhpStorm")
         self.assertTrue((a / "keymaps" / "macOS-ported.xml").is_file())
@@ -204,6 +234,74 @@ class Main(Env):
     def test_unknown_only_name_warns(self):
         _, _, err = self.run_main("--only", "NoSuchEditor")
         self.assertIn("unknown editor name: NoSuchEditor", err)
+
+    def assert_nothing_installed(self) -> None:
+        self.assertFalse((self.vscode_user / "keybindings.json").exists())
+        self.assertEqual(list(self.jb_home.glob("*/keymaps")), [])
+
+    def test_only_vscode_name_ignores_case(self):
+        rc, _, err = self.run_main("--only", "code")
+        self.assertEqual(rc, 0)
+        self.assertTrue((self.vscode_user / "keybindings.json").is_file())
+        self.assertEqual(err, "")
+
+    def test_only_code_leaves_insiders_alone(self):
+        insiders = self.vscode_user.parent.parent / "Code - Insiders" / "User"
+        insiders.mkdir(parents=True)
+        rc, _, _ = self.run_main("--only", "Code")
+        self.assertEqual(rc, 0)
+        self.assertTrue((self.vscode_user / "keybindings.json").is_file())
+        self.assertFalse((insiders / "keybindings.json").exists())
+
+    def test_only_single_letter_warns_with_found_targets(self):
+        self.ide("Rider2025.3")
+        self.ide("RustRover2025.3")
+        rc, _, err = self.run_main("--only", "R")
+        self.assertEqual(rc, 1)
+        self.assertIn("unknown editor name: R (found: Code, Rider2025.3, RustRover2025.3)\n", err)
+        self.assert_nothing_installed()
+
+    def test_only_pycharm_leaves_community_edition_alone(self):
+        pro, community = self.ide("PyCharm2025.3"), self.ide("PyCharmCE2025.3")
+        rc, _, err = self.run_main("--only", "PyCharm")
+        self.assertEqual(rc, 0)
+        self.assertTrue((pro / "keymaps" / "macOS-ported.xml").is_file())
+        self.assertFalse((community / "keymaps").exists())
+        self.assertEqual(err, "")
+
+    def test_only_idea_is_unknown(self):
+        self.ide("IdeaIC2025.3")
+        self.ide("IntelliJIdea2025.3")
+        rc, _, err = self.run_main("--only", "Idea")
+        self.assertEqual(rc, 1)
+        self.assertIn("unknown editor name: Idea (found: Code, IdeaIC2025.3, IntelliJIdea2025.3)\n", err)
+        self.assert_nothing_installed()
+
+    def test_only_empty_value_is_unknown(self):
+        self.ide("PhpStorm2025.3")
+        rc, _, err = self.run_main("--only", "")
+        self.assertEqual(rc, 1)
+        self.assertIn("unknown editor name:  (found: Code, PhpStorm2025.3)\n", err)
+        self.assert_nothing_installed()
+
+    def test_unknown_name_does_not_block_valid_ones(self):
+        ide = self.ide("Rider2025.3")
+        rc, _, err = self.run_main("--only", "R", "--only", "rider")
+        self.assertEqual(rc, 0)
+        self.assertIn("unknown editor name: R (", err)
+        self.assertNotIn("unknown editor name: rider", err)
+        self.assertTrue((ide / "keymaps" / "macOS-ported.xml").is_file())
+
+    def test_known_editor_that_is_not_installed_does_not_warn(self):
+        rc, _, err = self.run_main("--only", "cursor")
+        self.assertEqual(rc, 1)
+        self.assertNotIn("unknown editor name", err)
+
+    def test_unknown_name_without_any_target_omits_found_list(self):
+        shutil.rmtree(self.vscode_user.parent)
+        rc, _, err = self.run_main("--only", "R")
+        self.assertEqual(rc, 1)
+        self.assertIn("unknown editor name: R\n", err)
 
     def test_known_jetbrains_only_name_does_not_warn(self):
         self.ide("AndroidStudio2026.2.2")
