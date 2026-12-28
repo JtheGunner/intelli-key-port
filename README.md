@@ -6,7 +6,7 @@
 Carry the keybindings you actually care about from *any* JetBrains / IntelliJ IDE
 into the rest of your editors.
 
-<code>🧠 JetBrains · Android Studio</code> &nbsp;→&nbsp; <code>🔄 IntelliKeyPort</code> &nbsp;→&nbsp; <code>💻 VS Code · Cursor · Antigravity · JetBrains · Android Studio</code>
+<code>🧠 JetBrains · Android Studio</code> &nbsp;→&nbsp; <code>🔄 IntelliKeyPort</code> &nbsp;→&nbsp; <code>💻 VS Code · Cursor · Windsurf · Antigravity · JetBrains · Android Studio</code>
 
 ![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.9%2B-3776ab?style=flat-square&logo=python&logoColor=white)
@@ -322,6 +322,19 @@ one from `layers/` by name, or your own `.jsonc` file by path. Repeatable.
 Reuse the existing `source/*.resolved.xml` (or a hand-exported `source/*.xml`)
 — no JetBrains IDE needed. Use on an IDE-less machine, or after editing a
 curated layer.
+
+</td></tr>
+<tr><td>
+
+```sh
+./port.py --skip-resolve --resolved source/my-keymap.xml --only PhpStorm
+```
+
+</td><td>
+
+Install a **hand-exported** keymap into a JetBrains IDE or Android Studio.
+Without `--resolved`, JetBrains targets only look for `source/*.resolved.xml`
+and ignore other `.xml` files. The flag does not affect VS Code-family editors.
 
 </td></tr>
 <tr><td>
