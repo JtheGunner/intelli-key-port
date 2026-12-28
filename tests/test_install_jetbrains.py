@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import shutil
 import sys
 import tempfile
@@ -216,6 +217,21 @@ class Main(Env):
         with self.assertRaises(SystemExit):
             self.run_main("--only", "PhpStorm", resolved=False)
 
+    def test_several_resolved_files_install_the_newest(self):
+        ide = self.ide("PhpStorm2026.3")
+        self.empty_source_dir()
+        source = install.ROOT / "source"
+        source.mkdir()
+        for name, mtime in (("Alpha", 1000), ("Beta", 2000)):
+            f = source / f"{name}.resolved.xml"
+            f.write_text(RESOLVED.replace("macOS", name), encoding="utf-8")
+            os.utime(f, (mtime, mtime))
+        rc, _, err = self.run_main("--only", "PhpStorm", resolved=False)
+        self.assertEqual(rc, 0)
+        self.assertEqual([p.name for p in (ide / "keymaps").iterdir()], ["Beta-ported.xml"])
+        self.assertIn("using newest 'Beta.resolved.xml'", err)
+        self.assertIn("ignoring: Alpha.resolved.xml", err)
+
     def test_picker_preselects_only_vscode_family_targets(self):
         self.ide("AndroidStudio2026.2.2")
         seen = {}
@@ -307,6 +323,49 @@ class Main(Env):
         self.ide("AndroidStudio2026.2.2")
         _, _, err = self.run_main("--only", "AndroidStudio")
         self.assertNotIn("unknown editor name", err)
+
+    def test_not_installed_jetbrains_name_lists_found_targets(self):
+        self.ide("PyCharmCE2025.3")
+        self.ide("PhpStorm2025.3")
+        for name in ("PyCharm", "PhpStorm2025"):
+            with self.subTest(name=name):
+                rc, _, err = self.run_main("--only", name)
+                self.assertEqual(rc, 1)
+                self.assertIn(f"JetBrains IDE not installed: {name} (", err)
+                self.assertIn("(found: Code, PhpStorm2025.3, PyCharmCE2025.3)\n", err)
+                self.assertNotIn("unknown editor name", err)
+        self.assert_nothing_installed()
+
+    def test_known_but_not_installed_jetbrains_name_gets_own_hint(self):
+        self.ide("AndroidStudio2026.2.2")
+        for name in ("PhpStorm", "phpstorm", "PhpStorm2025.3", "PyCharmCE"):
+            with self.subTest(name=name):
+                rc, _, err = self.run_main("--only", name)
+                self.assertEqual(rc, 1)
+                self.assertNotIn("unknown editor name", err)
+                self.assertIn(f"JetBrains IDE not installed: {name}", err)
+
+    def test_name_merely_starting_with_a_product_is_unknown(self):
+        _, _, err = self.run_main("--only", "PhpStormy")
+        self.assertIn("unknown editor name: PhpStormy", err)
+
+    def test_only_jetbrains_found_points_to_only_flag(self):
+        shutil.rmtree(self.vscode_user.parent)
+        ides = [self.ide("AndroidStudio2026.2.2"), self.ide("PhpStorm2025.3")]
+        rc, out, _ = self.run_main()
+        self.assertEqual(rc, 0)
+        for ide in ides:
+            self.assertIn(f"--only {ide.name}", out)
+            self.assertFalse((ide / "keymaps").exists())
+
+    def test_empty_pick_with_vscode_present_keeps_short_message(self):
+        self.ide("AndroidStudio2026.2.2")
+        with unittest.mock.patch.object(install, "choose", lambda *a, **k: []):
+            self.force_stdin_tty()
+            rc, out, _ = self.run_main(tty=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("no IDE selected - nothing to do.", out)
+        self.assertNotIn("--only", out)
 
     def test_vscode_only_flow_unchanged(self):
         (self.vscode_user / "keybindings.json").write_text("old", encoding="utf-8")

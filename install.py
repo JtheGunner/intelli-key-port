@@ -131,6 +131,13 @@ def target_matches(folder: str, wanted: set[str]) -> bool:
     return any(w.lower() in names for w in wanted)
 
 
+def is_jetbrains_name(name: str) -> bool:
+    """True if `name` is a known JetBrains product, with or without a version."""
+    return re.fullmatch(
+        rf"(?:{'|'.join(resolve_keymap.CONFIG_DIR_PREFIXES)})(?:\d[\d.]*)?",
+        name, re.IGNORECASE) is not None
+
+
 def select_targets(targets, args, default=None, preselected=None):
     """Let the user pick from `targets` interactively; return the kept subset.
 
@@ -165,7 +172,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="source keybindings file (default: keybindings.generated.json)")
     ap.add_argument("--resolved", metavar="PATH",
                     help="resolved keymap for JetBrains targets "
-                         "(default: the only source/*.resolved.xml)")
+                         "(default: the newest source/*.resolved.xml)")
     ap.add_argument("--only", action="append", metavar="NAME",
                     help="restrict to this editor config-folder name or JetBrains "
                          "config-dir name / product name, e.g. Code, PhpStorm, "
@@ -189,7 +196,11 @@ def main(argv: list[str] | None = None) -> int:
         found = ", ".join(dict.fromkeys(t[0] for t in discover_targets(None) + jetbrains_all))
         hint = f" (found: {found})" if found else ""
         for name in unknown:
-            print(f"unknown editor name: {name}{hint}", file=sys.stderr)
+            if is_jetbrains_name(name):
+                print(f"JetBrains IDE not installed: {name} (no config dir found - "
+                      f"if it is installed, start it once){hint}", file=sys.stderr)
+            else:
+                print(f"unknown editor name: {name}{hint}", file=sys.stderr)
 
     candidates = vscode + jetbrains
     if not candidates:
@@ -206,6 +217,11 @@ def main(argv: list[str] | None = None) -> int:
         preselected=[i for i, t in enumerate(candidates) if t in vscode])
     if selected is None:
         print("nothing selected - aborted.")
+        return 0
+    if not selected and not vscode:
+        print("nothing written - JetBrains IDEs are only installed into on request. Use:")
+        for folder, _label, _dst in jetbrains:
+            print(f"  --only {folder}")
         return 0
     if not selected:
         print("no IDE selected - nothing to do.")

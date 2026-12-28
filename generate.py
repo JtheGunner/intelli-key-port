@@ -48,6 +48,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import jb_keymap
 import kkato
 
 ROOT = Path(__file__).resolve().parent
@@ -444,32 +445,17 @@ def resolve_source_xml() -> Path:
     the file name does not matter. Exactly one match -> use it. Several -> use
     the newest by mtime and say which. None -> hard error.
     """
-    def keymaps(paths):
-        out = []
-        for p in sorted(paths):
-            try:
-                if ET.parse(p).getroot().tag == "keymap":
-                    out.append(p)
-            except ET.ParseError:
-                continue
-        return out
-
-    resolved = keymaps(SOURCE_DIR.glob("*.resolved.xml"))
-    candidates = resolved or keymaps(
-        p for p in SOURCE_DIR.glob("*.xml") if not p.name.endswith(".resolved.xml")
-    )
-    if not candidates:
+    source_xml = jb_keymap.newest_keymap(SOURCE_DIR.glob("*.resolved.xml"))
+    if source_xml is None:
+        source_xml = jb_keymap.newest_keymap(
+            p for p in SOURCE_DIR.glob("*.xml") if not p.name.endswith(".resolved.xml")
+        )
+    if source_xml is None:
         raise SystemExit(
             f"no <keymap> *.xml in {SOURCE_DIR}/ - run `python3 resolve_keymap.py`, "
             f"or drop a PhpStorm 'Export Keymap' file there (any name)."
         )
-    if len(candidates) == 1:
-        return candidates[0]
-    newest = max(candidates, key=lambda p: p.stat().st_mtime)
-    others = ", ".join(p.name for p in candidates if p != newest)
-    print(f"note: {len(candidates)} keymap files in source/; using newest "
-          f"'{newest.name}' (ignoring: {others})", file=sys.stderr)
-    return newest
+    return source_xml
 
 
 def parse_source(path: Path):
