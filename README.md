@@ -129,7 +129,7 @@ and stops at the first failure.
 | ☑️&nbsp;&nbsp;`prompt_select.py`  | Stdlib arrow-key checkbox prompt used by `install.py`.                                                                                                                                                                                                                                                                                   |
 | 🔄&nbsp;&nbsp;`sync_vendor.py`    | Refreshes `vendor/kkato/` from the installed extension.                                                                                                                                                                                                                                                                                  |
 | 🗃️&nbsp;&nbsp;`vendor/kkato/`     | Pinned copy of the `k--kato` mapping tables + a `VERSION` file — offline fallback for a fresh checkout / CI.                                                                                                                                                                                                                             |
-| 🧬&nbsp;&nbsp;`jb_keymap.py`      | Renders and installs the ported keymap for JetBrains targets (used by `install.py`).                                                                                                                                                                                                                                                      |
+| 🧬&nbsp;&nbsp;`jb_keymap.py`      | Renders and installs the ported keymap for JetBrains targets (used by `install.py`); picks the newest keymap in `source/` (also used by `generate.py`).                                                                                                                                                                                                                                                      |
 | 📁&nbsp;&nbsp;`source/`           | Where the resolved keymap (or a hand-exported one) lives.                                                                                                                                                                                                                                                                                |
 | 🧪&nbsp;&nbsp;`tests/`            | Unit tests for install-layout discovery, the target picker, JetBrains targets, conflict resolution, and layer stacking.                                                                                                                                                                                                                                     |
 
@@ -314,6 +314,20 @@ one from `layers/` by name, or your own `.jsonc` file by path. Repeatable.
 <tr><td>
 
 ```sh
+./port.py --only PhpStorm --resolved source/macOS.resolved.xml
+```
+
+</td><td>
+
+Install this resolved keymap into the JetBrains targets instead of the one just
+resolved. It does **not** affect the generated keybindings file: `generate.py`
+does not evaluate `--resolved`. See
+[Which resolved keymap is used](#which-resolved-keymap-is-used).
+
+</td></tr>
+<tr><td>
+
+```sh
 ./port.py --skip-resolve
 ```
 
@@ -362,6 +376,26 @@ python3 sync_vendor.py
 > [!NOTE]
 > By default, the tool is looking for IDEs and config-dirs by itself.<br>
 > If you're using `--app` / `--config-dir` that will override discovery entirely.
+
+### Which resolved keymap is used
+
+Resolving more than one keymap (say, PhpStorm's and then Android Studio's) can
+leave several `source/*.resolved.xml` files behind. `generate.py` and
+`install.py` follow the same rule:
+
+- Files that are not valid XML with a `<keymap>` root are skipped.
+- Of the rest, the **newest** (by modification time) is used. If there are
+  several, a note on stderr names the file used and the ones ignored.
+
+They differ in two points:
+
+- **`--resolved PATH`** exists only for the install step. It takes precedence over
+  the rule and applies to JetBrains targets only. `port.py` passes the keymap it
+  just resolved this way, unless you give your own `--resolved` or use
+  `--skip-resolve`.
+- **Without a usable `*.resolved.xml`**, `generate.py` falls back to a
+  hand-exported `source/*.xml`. `install.py` does not: it aborts when a JetBrains
+  target is selected (with `--dry-run` it only prints a note).
 
 ---
 
