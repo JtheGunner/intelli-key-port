@@ -19,6 +19,7 @@ callers are expected to catch it and fall back to a non-interactive default.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from typing import Iterable, Sequence
 
@@ -33,6 +34,7 @@ _BOLD = "\x1b[1m" if _COLOR else ""
 _DIM = "\x1b[2m" if _COLOR else ""
 _GREEN = "\x1b[32m" if _COLOR else ""
 _CYAN = "\x1b[36m" if _COLOR else ""
+_STYLE_CODE = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def _row(pointer_on: bool, checked: bool, label: str) -> str:
@@ -51,8 +53,12 @@ def choose(
     *,
     title: str = "",
     preselected: Iterable[int] | None = None,
+    color: bool = True,
 ) -> list[int] | None:
-    """Show a checkbox list; return the chosen indices, or None if cancelled."""
+    """Show a checkbox list; return the chosen indices, or None if cancelled.
+
+    `color=False` draws without colours; the default follows NO_COLOR only.
+    """
     labels = list(options)
     if not labels:
         return []
@@ -69,11 +75,11 @@ def choose(
     try:
         import msvcrt  # noqa: F401  (Windows only)
     except ImportError:
-        return _run_posix(labels, selected, title)
-    return _run_windows(labels, selected, title)
+        return _run_posix(labels, selected, title, color)
+    return _run_windows(labels, selected, title, color)
 
 
-def _interact(labels, selected, title, read_key) -> list[int] | None:
+def _interact(labels, selected, title, color, read_key) -> list[int] | None:
     """Shared render + key loop, driven by a platform-specific read_key()."""
     cursor = 0
     n = len(labels)
@@ -88,6 +94,8 @@ def _interact(labels, selected, title, read_key) -> list[int] | None:
             lines.append(_row(i == cursor, selected[i], label))
         lines.append("")
         lines.append(f"{_DIM}  {_HINT}{_RESET}")
+        if not color:
+            lines = [_STYLE_CODE.sub("", line) for line in lines]
 
         out = f"\x1b[{prev_lines}A" if prev_lines else ""
         out += "".join(f"\x1b[2K{line}\r\n" for line in lines)
@@ -123,7 +131,7 @@ def _interact(labels, selected, title, read_key) -> list[int] | None:
         sys.stdout.flush()
 
 
-def _run_posix(labels, selected, title) -> list[int] | None:
+def _run_posix(labels, selected, title, color) -> list[int] | None:
     import select as _select
     import termios
     import tty
@@ -151,12 +159,12 @@ def _run_posix(labels, selected, title) -> list[int] | None:
 
     try:
         tty.setcbreak(fd)
-        return _interact(labels, selected, title, read_key)
+        return _interact(labels, selected, title, color, read_key)
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old_attr)
 
 
-def _run_windows(labels, selected, title) -> list[int] | None:
+def _run_windows(labels, selected, title, color) -> list[int] | None:
     import msvcrt
 
     def read_key() -> str:
@@ -167,4 +175,4 @@ def _run_windows(labels, selected, title) -> list[int] | None:
             return {"H": "up", "P": "down"}.get(msvcrt.getwch(), "")
         return ch
 
-    return _interact(labels, selected, title, read_key)
+    return _interact(labels, selected, title, color, read_key)
