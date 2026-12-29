@@ -10,7 +10,7 @@ Interactive checkbox picker - stdlib only, POSIX + Windows.
 Keys:  up/down (or k/j) move, space toggles, a toggles all, enter confirms,
 esc / q / ctrl-c cancels.  Every entry starts checked unless `preselected`
 says otherwise.  Rows are colour-coded (green [x], dim [ ], cyan cursor);
-set NO_COLOR to disable.
+set NO_COLOR to a non-empty value to disable.
 
 Raises PromptUnavailable when there is no interactive terminal to draw on;
 callers are expected to catch it and fall back to a non-interactive default.
@@ -27,8 +27,8 @@ __all__ = ["choose", "PromptUnavailable"]
 
 _HINT = "up/down move · space toggle · a all · enter confirm · esc cancel"
 
-# ANSI styling - suppressed when NO_COLOR is set (https://no-color.org).
-_COLOR = os.environ.get("NO_COLOR") is None
+# ANSI styling - suppressed when NO_COLOR is set and not empty (https://no-color.org).
+_COLOR = not os.environ.get("NO_COLOR")
 _RESET = "\x1b[0m" if _COLOR else ""
 _BOLD = "\x1b[1m" if _COLOR else ""
 _DIM = "\x1b[2m" if _COLOR else ""

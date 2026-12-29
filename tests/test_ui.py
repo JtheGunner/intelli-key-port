@@ -345,6 +345,16 @@ class PickerColor(OutputCase):
         self.assertIn("❯ [x] one", plain)
         self.assertEqual(prompt_select._STYLE_CODE.sub("", coloured), plain)
 
+    def test_picker_and_ui_agree_on_no_color(self):
+        # The picker reads NO_COLOR on import, so each value needs a new process.
+        for value, coloured in (("", True), ("1", False)):
+            with self.subTest(NO_COLOR=value):
+                done = subprocess.run(
+                    [sys.executable, "-c", "import prompt_select; print(prompt_select._COLOR)"],
+                    cwd=ROOT, env={**os.environ, "NO_COLOR": value},
+                    capture_output=True, text=True, check=True)
+                self.assertEqual(done.stdout.strip(), str(coloured))
+
 
 class PortOutput(OutputCase):
     def setUp(self):
