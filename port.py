@@ -89,7 +89,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     g_ins = ap.add_argument_group("install step (see install.py)")
     g_ins.add_argument("--only", action="append", metavar="NAME",
                        help="restrict install to this editor config-folder or JetBrains "
-                            "config-dir name / product prefix (repeatable)")
+                            "config-dir name / product name (repeatable)")
     g_ins.add_argument("--dry-run", action="store_true", help="preview the install")
     g_ins.add_argument("--file", help="keybindings file to install (default: the generated one)")
     g_ins.add_argument("--resolved", metavar="PATH",

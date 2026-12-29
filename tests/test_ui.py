@@ -208,7 +208,7 @@ class RunCli(OutputCase):
 
 class Scripts(OutputCase):
     def test_no_script_prints_directly(self):
-        for name in SCRIPTS:
+        for name in (*SCRIPTS, "jb_keymap.py"):
             tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
             calls = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)
                      and isinstance(n.func, ast.Name) and n.func.id == "print"]

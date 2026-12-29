@@ -5,14 +5,21 @@ JetBrains IDE (including Android Studio) as a new, selectable keymap.
 
 The installed keymap is named "<source name> (ported)" so it never replaces the
 original; an existing file of that name is backed up first.
+
+Also holds newest_keymap(), the rule install.py and generate.py share for
+choosing a keymap file from source/.
 """
 
 from __future__ import annotations
 
 import re
 import shutil
+import xml.etree.ElementTree as ET
+from collections.abc import Iterable
 from pathlib import Path
 from xml.sax.saxutils import quoteattr, unescape
+
+import ui
 
 PORTED_SUFFIX = " (ported)"
 
@@ -45,21 +52,42 @@ def render_ported_xml(xml_text: str) -> tuple[str, str]:
     return rewritten, new_name
 
 
+def _is_keymap(path: Path) -> bool:
+    try:
+        return ET.parse(path).getroot().tag == "keymap"
+    except ET.ParseError:
+        return False
+
+
+def newest_keymap(paths: Iterable[Path]) -> Path | None:
+    """Return the newest (mtime) of `paths` that is XML with a <keymap> root.
+
+    Other files are skipped; None if no keymap is left. With several keymaps, a
+    note on stderr names the one used and the ones ignored.
+    """
+    candidates = [p for p in sorted(paths) if _is_keymap(p)]
+    if not candidates:
+        return None
+    newest = max(candidates, key=lambda p: p.stat().st_mtime)
+    if len(candidates) > 1:
+        others = ", ".join(p.name for p in candidates if p != newest)
+        ui.note(f"{len(candidates)} keymap files in source/; using newest "
+                f"'{newest.name}' (ignoring: {others})")
+    return newest
+
+
 def find_resolved_file(explicit: str | None, source_dir: Path) -> Path:
+    """Return the `explicit` path if given, else the newest *.resolved.xml."""
     if explicit:
         path = Path(explicit).expanduser()
         if not path.is_file():
             raise SystemExit(f"--resolved file not found: {path}")
         return path
-    candidates = sorted(source_dir.glob("*.resolved.xml"))
-    if len(candidates) == 1:
-        return candidates[0]
-    if not candidates:
+    resolved = newest_keymap(source_dir.glob("*.resolved.xml"))
+    if resolved is None:
         raise SystemExit(
             f"no *.resolved.xml in {source_dir} - run resolve_keymap.py or pass --resolved")
-    raise SystemExit(
-        "several resolved keymaps found, pass --resolved PATH:\n  "
-        + "\n  ".join(p.name for p in candidates))
+    return resolved
 
 
 def install_keymap(resolved: Path, keymaps_dir: Path, *, dry_run: bool, stamp: str) -> Path:

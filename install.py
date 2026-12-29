@@ -17,7 +17,7 @@ The prompt is skipped with --only, --dry-run, or when there is no tty.
     python3 install.py                 # detect targets, then pick interactively
     python3 install.py --dry-run       # show what would happen (all targets)
     python3 install.py --only Code --only Cursor
-    python3 install.py --only AndroidStudio   # config-dir name or product prefix
+    python3 install.py --only AndroidStudio   # config-dir name or product name
     python3 install.py --file other.json --resolved source/x.resolved.xml
 """
 
@@ -88,7 +88,7 @@ def discover_targets(wanted: set[str] | None):
     """[(folder, label, dst)] for every existing candidate dir, deduped by dst."""
     out, seen = [], set()
     for folder, (label, flatpak_id, snap_name) in EDITORS.items():
-        if wanted is not None and folder not in wanted:
+        if wanted is not None and not target_matches(folder, wanted):
             continue
         for user_dir in candidate_user_dirs(folder, flatpak_id, snap_name):
             if not user_dir.is_dir():
@@ -125,8 +125,21 @@ def discover_jetbrains_targets():
 
 
 def target_matches(folder: str, wanted: set[str]) -> bool:
-    """True if `folder` equals a wanted name or starts with it (product prefix)."""
-    return any(folder == w or folder.lower().startswith(w.lower()) for w in wanted)
+    """True if a wanted name is the full folder name or the full product name.
+
+    The product name is `folder` without its version, i.e. up to the first digit
+    (`PhpStorm2025.3` -> `PhpStorm`). Case is ignored; partial names never match.
+    """
+    product = re.split(r"\d", folder, maxsplit=1)[0]
+    names = {folder.lower(), product.lower()}
+    return any(w.lower() in names for w in wanted)
+
+
+def is_jetbrains_name(name: str) -> bool:
+    """True if `name` is a known JetBrains product, with or without a version."""
+    return re.fullmatch(
+        rf"(?:{'|'.join(resolve_keymap.CONFIG_DIR_PREFIXES)})(?:\d[\d.]*)?",
+        name, re.IGNORECASE) is not None
 
 
 def select_targets(targets, args, default=None, preselected=None):
@@ -165,10 +178,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="source keybindings file (default: keybindings.generated.json)")
     ap.add_argument("--resolved", metavar="PATH",
                     help="resolved keymap for JetBrains targets "
-                         "(default: the only source/*.resolved.xml)")
+                         "(default: the newest source/*.resolved.xml)")
     ap.add_argument("--only", action="append", metavar="NAME",
                     help="restrict to this editor config-folder name or JetBrains "
-                         "config-dir name / product prefix, e.g. Code, PhpStorm, "
+                         "config-dir name / product name, e.g. Code, PhpStorm, "
                          "AndroidStudio2026.2.2 (repeatable)")
     ap.add_argument("--dry-run", action="store_true")
     ui.add_no_color_argument(ap)
@@ -190,9 +203,19 @@ def main(argv: list[str] | None = None) -> int:
     vscode = discover_targets(wanted)
     jetbrains_all = discover_jetbrains_targets()
     jetbrains = [t for t in jetbrains_all if wanted is None or target_matches(t[0], wanted)]
-    for name in sorted(wanted or ()):
-        if name not in EDITORS and not any(target_matches(t[0], {name}) for t in jetbrains_all):
-            ui.warning(f"unknown editor name: {name}")
+    known_folders = [*EDITORS, *(t[0] for t in jetbrains_all)]
+    unknown = [name for name in sorted(wanted or ())
+               if not any(target_matches(folder, {name}) for folder in known_folders)]
+    if unknown:
+        # dict.fromkeys: one editor can have several config dirs (flatpak, snap)
+        found = ", ".join(dict.fromkeys(t[0] for t in discover_targets(None) + jetbrains_all))
+        hint = f" (found: {found})" if found else ""
+        for name in unknown:
+            if is_jetbrains_name(name):
+                ui.warning(f"JetBrains IDE not installed: {name} (no config dir found - "
+                           f"if it is installed, start it once){hint}")
+            else:
+                ui.warning(f"unknown editor name: {name}{hint}")
 
     candidates = vscode + jetbrains
     if not candidates:
@@ -208,6 +231,12 @@ def main(argv: list[str] | None = None) -> int:
         preselected=[i for i, t in enumerate(candidates) if t in vscode])
     if selected is None:
         ui.note("nothing selected - aborted.", to_stdout=True)
+        return 0
+    if not selected and not vscode:
+        ui.note("nothing written - JetBrains IDEs are only installed into on request. Use:",
+                to_stdout=True)
+        for folder, _label, _dst in jetbrains:
+            ui.line(f"--only {folder}")
         return 0
     if not selected:
         ui.note("no IDE selected - nothing to do.", to_stdout=True)

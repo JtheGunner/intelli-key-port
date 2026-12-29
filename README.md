@@ -6,7 +6,7 @@
 Carry the keybindings you actually care about from *any* JetBrains / IntelliJ IDE
 into the rest of your editors.
 
-<code>🧠 JetBrains · Android Studio</code> &nbsp;→&nbsp; <code>🔄 IntelliKeyPort</code> &nbsp;→&nbsp; <code>💻 VS Code · Cursor · Antigravity · JetBrains · Android Studio</code>
+<code>🧠 JetBrains · Android Studio</code> &nbsp;→&nbsp; <code>🔄 IntelliKeyPort</code> &nbsp;→&nbsp; <code>💻 VS Code · Cursor · Windsurf · Antigravity · JetBrains · Android Studio</code>
 
 ![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.9%2B-3776ab?style=flat-square&logo=python&logoColor=white)
@@ -130,7 +130,7 @@ and stops at the first failure.
 | 🔄&nbsp;&nbsp;`sync_vendor.py`    | Refreshes `vendor/kkato/` from the installed extension.                                                                                                                                                                                                                                                                                  |
 | 🗃️&nbsp;&nbsp;`vendor/kkato/`     | Pinned copy of the `k--kato` mapping tables + a `VERSION` file — offline fallback for a fresh checkout / CI.                                                                                                                                                                                                                             |
 | 🎨&nbsp;&nbsp;`ui.py`             | Shared terminal output of all scripts: headings, aligned values, message prefixes, and the decision whether to use colours. |
-| 🧬&nbsp;&nbsp;`jb_keymap.py`      | Renders and installs the ported keymap for JetBrains targets (used by `install.py`).                                                                                                                                                                                                                                                      |
+| 🧬&nbsp;&nbsp;`jb_keymap.py`      | Renders and installs the ported keymap for JetBrains targets (used by `install.py`); picks the newest keymap in `source/` (also used by `generate.py`).                                                                                                                                                                                                                                                      |
 | 📁&nbsp;&nbsp;`source/`           | Where the resolved keymap (or a hand-exported one) lives.                                                                                                                                                                                                                                                                                |
 | 🧪&nbsp;&nbsp;`tests/`            | Unit tests for install-layout discovery, the target picker, JetBrains targets, conflict resolution, layer stacking, and the terminal output.                                                                                                                                                                                                                                     |
 
@@ -259,8 +259,16 @@ Point at an explicit IDE **config** directory (the one holding
 Install into just these targets (repeatable). VS Code-family names are the
 config-folder names: `Code`, `Code - Insiders`, `VSCodium`, `Cursor`, `Windsurf`,
 `Antigravity`, `Antigravity IDE`. JetBrains IDEs and Android Studio are named by
-config dir (`AndroidStudio2026.2.2`) or product prefix (`PhpStorm` = every
+config dir (`AndroidStudio2026.2.2`) or product name (`PhpStorm` = every
 installed version). Also skips the picker.
+
+One rule for all targets: the name must be the full folder name or the full
+product name (the folder name up to its version number); case is ignored.
+Partial names do not match: `Code` leaves `Code - Insiders` alone, `PyCharm`
+leaves `PyCharmCE` alone, and `PhpStorm2025` matches nothing. IntelliJ IDEA is
+`IntelliJIdea` (Ultimate) or `IdeaIC` (Community), not `Idea`. An unknown name
+or a JetBrains IDE that is not installed prints a warning listing the targets
+found; the other names are still installed.
 
 </td></tr>
 <tr><td>
@@ -315,6 +323,20 @@ one from `layers/` by name, or your own `.jsonc` file by path. Repeatable.
 <tr><td>
 
 ```sh
+./port.py --only PhpStorm --resolved source/macOS.resolved.xml
+```
+
+</td><td>
+
+Install this resolved keymap into the JetBrains targets instead of the one just
+resolved. It does **not** affect the generated keybindings file: `generate.py`
+does not evaluate `--resolved`. See
+[Which resolved keymap is used](#which-resolved-keymap-is-used).
+
+</td></tr>
+<tr><td>
+
+```sh
 ./port.py --skip-resolve
 ```
 
@@ -323,6 +345,19 @@ one from `layers/` by name, or your own `.jsonc` file by path. Repeatable.
 Reuse the existing `source/*.resolved.xml` (or a hand-exported `source/*.xml`)
 — no JetBrains IDE needed. Use on an IDE-less machine, or after editing a
 curated layer.
+
+</td></tr>
+<tr><td>
+
+```sh
+./port.py --skip-resolve --resolved source/my-keymap.xml --only PhpStorm
+```
+
+</td><td>
+
+Install a **hand-exported** keymap into a JetBrains IDE or Android Studio.
+Without `--resolved`, JetBrains targets only look for `source/*.resolved.xml`
+and ignore other `.xml` files. The flag does not affect VS Code-family editors.
 
 </td></tr>
 <tr><td>
@@ -404,6 +439,26 @@ plain text.
 > [!NOTE]
 > By default, the tool is looking for IDEs and config-dirs by itself.<br>
 > If you're using `--app` / `--config-dir` that will override discovery entirely.
+
+### Which resolved keymap is used
+
+Resolving more than one keymap (say, PhpStorm's and then Android Studio's) can
+leave several `source/*.resolved.xml` files behind. `generate.py` and
+`install.py` follow the same rule:
+
+- Files that are not valid XML with a `<keymap>` root are skipped.
+- Of the rest, the **newest** (by modification time) is used. If there are
+  several, a note on stderr names the file used and the ones ignored.
+
+They differ in two points:
+
+- **`--resolved PATH`** exists only for the install step. It takes precedence over
+  the rule and applies to JetBrains targets only. `port.py` passes the keymap it
+  just resolved this way, unless you give your own `--resolved` or use
+  `--skip-resolve`.
+- **Without a usable `*.resolved.xml`**, `generate.py` falls back to a
+  hand-exported `source/*.xml`. `install.py` does not: it aborts when a JetBrains
+  target is selected (with `--dry-run` it only prints a note).
 
 ---
 
