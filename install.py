@@ -17,7 +17,7 @@ The prompt is skipped with --only, --dry-run, or when there is no tty.
     python3 install.py                 # detect targets, then pick interactively
     python3 install.py --dry-run       # show what would happen (all targets)
     python3 install.py --only Code --only Cursor
-    python3 install.py --only AndroidStudio   # config-dir name or product prefix
+    python3 install.py --only AndroidStudio   # config-dir name or product name
     python3 install.py --file other.json --resolved source/x.resolved.xml
 """
 
@@ -84,7 +84,7 @@ def discover_targets(wanted: set[str] | None):
     """[(folder, label, dst)] for every existing candidate dir, deduped by dst."""
     out, seen = [], set()
     for folder, (label, flatpak_id, snap_name) in EDITORS.items():
-        if wanted is not None and folder not in wanted:
+        if wanted is not None and not target_matches(folder, wanted):
             continue
         for user_dir in candidate_user_dirs(folder, flatpak_id, snap_name):
             if not user_dir.is_dir():
@@ -121,8 +121,14 @@ def discover_jetbrains_targets():
 
 
 def target_matches(folder: str, wanted: set[str]) -> bool:
-    """True if `folder` equals a wanted name or starts with it (product prefix)."""
-    return any(folder == w or folder.lower().startswith(w.lower()) for w in wanted)
+    """True if a wanted name is the full folder name or the full product name.
+
+    The product name is `folder` without its version, i.e. up to the first digit
+    (`PhpStorm2025.3` -> `PhpStorm`). Case is ignored; partial names never match.
+    """
+    product = re.split(r"\d", folder, maxsplit=1)[0]
+    names = {folder.lower(), product.lower()}
+    return any(w.lower() in names for w in wanted)
 
 
 def is_jetbrains_name(name: str) -> bool:
@@ -169,7 +175,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
                          "(default: the newest source/*.resolved.xml)")
     ap.add_argument("--only", action="append", metavar="NAME",
                     help="restrict to this editor config-folder name or JetBrains "
-                         "config-dir name / product prefix, e.g. Code, PhpStorm, "
+                         "config-dir name / product name, e.g. Code, PhpStorm, "
                          "AndroidStudio2026.2.2 (repeatable)")
     ap.add_argument("--dry-run", action="store_true")
     return ap
@@ -182,14 +188,19 @@ def main(argv: list[str] | None = None) -> int:
     vscode = discover_targets(wanted)
     jetbrains_all = discover_jetbrains_targets()
     jetbrains = [t for t in jetbrains_all if wanted is None or target_matches(t[0], wanted)]
-    for name in sorted(wanted or ()):
-        if name in EDITORS or any(target_matches(t[0], {name}) for t in jetbrains_all):
-            continue
-        if is_jetbrains_name(name):
-            print(f"JetBrains IDE not installed: {name} (no config dir found - "
-                  "if it is installed, start it once)", file=sys.stderr)
-        else:
-            print(f"unknown editor name: {name}", file=sys.stderr)
+    known_folders = [*EDITORS, *(t[0] for t in jetbrains_all)]
+    unknown = [name for name in sorted(wanted or ())
+               if not any(target_matches(folder, {name}) for folder in known_folders)]
+    if unknown:
+        # dict.fromkeys: one editor can have several config dirs (flatpak, snap)
+        found = ", ".join(dict.fromkeys(t[0] for t in discover_targets(None) + jetbrains_all))
+        hint = f" (found: {found})" if found else ""
+        for name in unknown:
+            if is_jetbrains_name(name):
+                print(f"JetBrains IDE not installed: {name} (no config dir found - "
+                      f"if it is installed, start it once){hint}", file=sys.stderr)
+            else:
+                print(f"unknown editor name: {name}{hint}", file=sys.stderr)
 
     candidates = vscode + jetbrains
     if not candidates:
