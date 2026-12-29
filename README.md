@@ -129,9 +129,10 @@ and stops at the first failure.
 | ☑️&nbsp;&nbsp;`prompt_select.py`  | Stdlib arrow-key checkbox prompt used by `install.py`.                                                                                                                                                                                                                                                                                   |
 | 🔄&nbsp;&nbsp;`sync_vendor.py`    | Refreshes `vendor/kkato/` from the installed extension.                                                                                                                                                                                                                                                                                  |
 | 🗃️&nbsp;&nbsp;`vendor/kkato/`     | Pinned copy of the `k--kato` mapping tables + a `VERSION` file — offline fallback for a fresh checkout / CI.                                                                                                                                                                                                                             |
+| 🎨&nbsp;&nbsp;`ui.py`             | Shared terminal output of all scripts: headings, aligned values, message prefixes, and the decision whether to use colours. |
 | 🧬&nbsp;&nbsp;`jb_keymap.py`      | Renders and installs the ported keymap for JetBrains targets (used by `install.py`); picks the newest keymap in `source/` (also used by `generate.py`).                                                                                                                                                                                                                                                      |
 | 📁&nbsp;&nbsp;`source/`           | Where the resolved keymap (or a hand-exported one) lives.                                                                                                                                                                                                                                                                                |
-| 🧪&nbsp;&nbsp;`tests/`            | Unit tests for install-layout discovery, the target picker, JetBrains targets, conflict resolution, and layer stacking.                                                                                                                                                                                                                                     |
+| 🧪&nbsp;&nbsp;`tests/`            | Unit tests for install-layout discovery, the target picker, JetBrains targets, conflict resolution, layer stacking, and the terminal output.                                                                                                                                                                                                                                     |
 
 > [!NOTE]
 > Everything tracked in git is machine-independent. The per-user build outputs
@@ -383,16 +384,57 @@ Refresh `vendor/kkato/` from the newest installed `k--kato` extension, then
 exit. Run after the extension updates so the offline fallback stays current.
 
 </td></tr>
+<tr><td>
+
+```sh
+./port.py --no-color
+```
+
+</td><td>
+
+Plain output without colours. Every script accepts this flag. Setting `NO_COLOR`
+to a non-empty value or `TERM=dumb` has the same effect.
+
+</td></tr>
 </table>
 
 Each stage also runs on its own, with the same options:
 
 ```sh
 python3 resolve_keymap.py [--product … --keymap … --app … --config-dir …]
-python3 generate.py
+python3 generate.py       [--layer NAME|PATH …]
 python3 install.py        [--only NAME … --dry-run --file PATH --resolved PATH]
 python3 sync_vendor.py
 ```
+
+### 🖨️ What a run looks like
+
+Each stage gets its own section, and `port.py` closes with a summary. This is
+the end of a `./port.py --dry-run`:
+
+```text
+Install (dry run - preview)
+------------------------------------------------------------
+
+would write : /home/me/.config/Code/User/keybindings.json   (VS Code)
+
+note: dry run - nothing was installed
+
+Summary
+============================================================
+
+resolve     : ok
+generate    : ok
+install     : preview
+keybindings : /home/me/intelli-key-port/keybindings.generated.json
+report      : /home/me/intelli-key-port/report.md
+
+ok: [port] done.
+```
+
+Messages start with `ok:`, `note:`, `warning:` or `error:`; warnings and errors
+go to stderr. Colours appear only on a terminal, so pipes and log files get
+plain text.
 
 > [!NOTE]
 > By default, the tool is looking for IDEs and config-dirs by itself.<br>

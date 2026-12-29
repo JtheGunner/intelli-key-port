@@ -15,6 +15,7 @@ prompt when more than one target is found; --only / --dry-run / no tty skip it.
     ./port.py --skip-resolve         # reuse the existing source/*.resolved.xml
     ./port.py --layer windows-keymap # (generate) stack an override layer (repeatable)
     ./port.py --sync-vendor          # refresh vendor/kkato/ from the installed extension, then exit
+    ./port.py --no-color             # plain output (also: NO_COLOR=1; automatic in pipes)
 
 Each step is still runnable on its own:
     python3 resolve_keymap.py [--product ... --keymap ... --app ... --config-dir ...]
@@ -38,20 +39,36 @@ import generate            # noqa: E402
 import install             # noqa: E402
 import resolve_keymap      # noqa: E402
 import sync_vendor         # noqa: E402
+import ui                  # noqa: E402
 
 
 def _run(title: str, fn, argv: list[str]) -> None:
-    bar = "=" * (len(title) + 6)
-    print(f"\n{bar}\n== {title} ==\n{bar}")
     try:
         rc = fn(argv)
     except SystemExit as exc:  # argparse errors / explicit raises inside a step
         rc = exc.code
         if isinstance(rc, str):
-            print(rc, file=sys.stderr)
+            ui.error(rc)
             rc = 1
     if rc:
-        sys.exit(f"\n[port] '{title}' failed (exit {rc}) - stopping.")
+        sys.exit(f"[port] '{title}' failed (exit {rc}) - stopping.")
+
+
+def _print_summary(statuses: dict[str, str]) -> None:
+    """Closing block: what each step did and where the build files are.
+
+    `ok` means the step ran without an error, not that something was installed:
+    install also succeeds when the user cancels the picker.
+    """
+    ui.heading("Summary", rule="=")
+    width = len("keybindings")
+    styles = {"ok": "green", "preview": "yellow", "skipped": "dim"}
+    for step, status in statuses.items():
+        ui.field(step, status, width=width, value_style=styles[status])
+    ui.field("keybindings", generate.OUT_KEYBINDINGS, width=width)
+    ui.field("report", generate.OUT_REPORT, width=width)
+    ui.blank()
+    ui.ok("[port] done.")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -86,14 +103,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
                         help="stop after generate")
     g_flow.add_argument("--sync-vendor", action="store_true",
                         help="refresh vendor/kkato/ from the installed extension, then exit")
+    ui.add_no_color_argument(g_flow)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
+    ui.configure(no_color=args.no_color)
+    output_argv = ["--no-color"] if args.no_color else []
 
     if args.sync_vendor:
-        _run("sync-vendor", sync_vendor.main, [])
+        _run("sync-vendor", sync_vendor.main, output_argv)
         return 0
 
     resolve_argv: list[str] = []
@@ -117,21 +137,24 @@ def main(argv: list[str] | None = None) -> int:
         install_argv.append("--dry-run")
 
     if args.skip_resolve and resolve_argv:
-        print(f"[port] --skip-resolve: ignoring {' '.join(resolve_argv)}", file=sys.stderr)
+        ui.note(f"[port] --skip-resolve: ignoring {' '.join(resolve_argv)}")
     if args.skip_install and install_argv:
-        print(f"[port] --skip-install: ignoring {' '.join(install_argv)}", file=sys.stderr)
+        ui.note(f"[port] --skip-install: ignoring {' '.join(install_argv)}")
 
+    statuses = {"resolve": "skipped", "generate": "ok", "install": "skipped"}
     if not args.skip_resolve:
-        _run("resolve", resolve_keymap.main, resolve_argv)
+        _run("resolve", resolve_keymap.main, resolve_argv + output_argv)
+        statuses["resolve"] = "ok"
         if not args.resolved and resolve_keymap.last_output:
             install_argv += ["--resolved", str(resolve_keymap.last_output)]
-    _run("generate", generate.main, generate_argv)
+    _run("generate", generate.main, generate_argv + output_argv)
     if not args.skip_install:
-        _run("install", install.main, install_argv)
+        _run("install", install.main, install_argv + output_argv)
+        statuses["install"] = "preview" if args.dry_run else "ok"
 
-    print("\n[port] done.")
+    _print_summary(statuses)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    ui.run_cli(main)

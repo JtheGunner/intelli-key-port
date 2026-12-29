@@ -42,11 +42,12 @@ import json
 import os
 import platform
 import re
-import sys
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import quoteattr
+
+import ui
 
 ROOT = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "source"
@@ -233,8 +234,8 @@ def resolve_install(product: str, app_override: str | None):
         )
     if len(installs) > 1:
         others = ", ".join(".".join(map(str, v)) for v, *_ in installs[:-1])
-        print(f"note: {len(installs)} {product} installs; using newest "
-              f"{'.'.join(map(str, installs[-1][0]))} (others: {others})", file=sys.stderr)
+        ui.note(f"{len(installs)} {product} installs; using newest "
+                f"{'.'.join(map(str, installs[-1][0]))} (others: {others})")
     _, _, lib, plugins, data = installs[-1]
     return lib, plugins, data
 
@@ -524,12 +525,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--keymap", help="keymap name to resolve (default: the IDE's active keymap)")
     ap.add_argument("--config-dir", help="explicit <Product><version> config dir")
     ap.add_argument("--app", help="explicit IDE install dir / .app bundle")
+    ui.add_no_color_argument(ap)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     global last_output
     args = build_arg_parser().parse_args(argv)
+    ui.configure(no_color=args.no_color)
+    ui.heading("Resolve")
 
     lib_dir, plugins_dir, data_dir_name = resolve_install(args.product, args.app)
     config_dir = resolve_config_dir(args.product, args.config_dir, data_dir_name)
@@ -566,20 +570,23 @@ def main(argv: list[str] | None = None) -> int:
     last_output = out
 
     install_root = lib_dir.parent.parent if lib_dir.parent.name == "Contents" else lib_dir.parent
-    print(f"product : {args.product}")
-    print(f"config  : {config_dir}")
-    print(f"install : {install_root}")
-    print(f"keymap  : {name}   ({how})")
-    print(f"chain   : {' -> '.join(chain)}")
-    print(f"actions : {kept} with shortcuts (incl. {plugin_added} from plugin descriptors)")
-    print(f"output  : {out.relative_to(ROOT)}")
+    rows: list[tuple[str, object]] = [
+        ("product", args.product),
+        ("config", config_dir),
+        ("install", install_root),
+        ("keymap", f"{name}   ({how})"),
+        ("chain", " -> ".join(chain)),
+        ("actions", f"{kept} with shortcuts (incl. {plugin_added} from plugin descriptors)"),
+        ("output", out.relative_to(ROOT)),
+    ]
     ext = sorted({t for spec in merged.values() for f, s in spec["kbd"]
                   for t in re.findall(r"#[0-9a-fA-F]+", f or "")})
     if ext:
-        print("extended: " + ", ".join(
-            f"{t} = {chr(int(t[1:], 16) & 0xFFFF)!r}" for t in ext))
+        rows.append(("extended", ", ".join(
+            f"{t} = {chr(int(t[1:], 16) & 0xFFFF)!r}" for t in ext)))
+    ui.fields(rows)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    ui.run_cli(main)

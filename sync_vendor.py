@@ -13,22 +13,28 @@ run this only to update that pinned fallback.
 from __future__ import annotations
 
 import shutil
-import sys
 from pathlib import Path
 
 import kkato
+import ui
+
+# Key column of the per-file rows ("updated" is the longest key).
+ROW_WIDTH = len("updated")
 
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
-    argparse.ArgumentParser(description="Refresh vendor/kkato/ from the installed extension.").parse_args(argv)
+    ap = argparse.ArgumentParser(description="Refresh vendor/kkato/ from the installed extension.")
+    ui.add_no_color_argument(ap)
+    args = ap.parse_args(argv)
+    ui.configure(no_color=args.no_color)
+    ui.heading("Sync vendor")
 
     hit = kkato.installed_resource_dir()
     if not hit:
-        print("no k--kato.intellij-idea-keybindings extension installed - "
-              "cannot refresh vendor/kkato/. Install it in VS Code / Cursor / … first:\n"
-              "  code --install-extension k--kato.intellij-idea-keybindings",
-              file=sys.stderr)
+        ui.error("no k--kato.intellij-idea-keybindings extension installed - "
+                 "cannot refresh vendor/kkato/. Install it in VS Code / Cursor / … first:\n"
+                 "code --install-extension k--kato.intellij-idea-keybindings")
         return 1
     res_dir, version = hit
     before = kkato.vendored_version()
@@ -38,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
         src = res_dir / rel
         dst = kkato.VENDOR / rel
         if not src.is_file():
-            print(f"  skip (not in extension): {rel}", file=sys.stderr)
+            ui.note(f"skip (not in extension): {rel}")
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         old = dst.read_bytes() if dst.is_file() else None
@@ -46,15 +52,16 @@ def main(argv: list[str] | None = None) -> int:
         if old != new:
             shutil.copyfile(src, dst)
             changed += 1
-            print(f"  updated  {rel}")
+            ui.field("updated", rel, width=ROW_WIDTH, key_style="green")
         else:
-            print(f"  same     {rel}")
+            ui.field("same", rel, width=ROW_WIDTH, key_style="dim")
 
     (kkato.VENDOR / "VERSION").write_text(version + "\n", encoding="utf-8")
-    print(f"\nvendor/kkato pinned: v{before} -> v{version}  "
+    ui.blank()
+    ui.ok(f"vendor/kkato pinned: v{before} -> v{version}  "
           f"({changed} file(s) changed)  source: {res_dir.parent.name}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    ui.run_cli(main)

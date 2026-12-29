@@ -36,10 +36,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import jb_keymap  # noqa: E402
 import resolve_keymap  # noqa: E402
+import ui  # noqa: E402
 from prompt_select import PromptUnavailable, choose  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 SYSTEM = platform.system()
+
+# Key column of the per-target rows ("would write" is the longest key).
+ROW_WIDTH = len("would write")
 
 # VS Code-family editors: config-folder name -> (label, flatpak id, snap name)
 EDITORS = {
@@ -154,10 +158,12 @@ def select_targets(targets, args, default=None, preselected=None):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return fallback
 
-    print(f"found: {len(targets)} IDE(s)")
-    labels = [f"{label}  ({dst.parent})" for _, label, dst in targets]
+    ui.field("found", f"{len(targets)} IDE(s)", width=ROW_WIDTH)
+    ui.blank()
+    labels = [ui.safe(f"{label}  ({dst.parent})") for _, label, dst in targets]
     try:
-        picked = choose(labels, title="Install into which IDEs?", preselected=preselected)
+        picked = choose(labels, title="Install into which IDEs?", preselected=preselected,
+                        color=ui.color_enabled(sys.stdout))
     except PromptUnavailable:
         return fallback
     if picked is None:
@@ -178,11 +184,20 @@ def build_arg_parser() -> argparse.ArgumentParser:
                          "config-dir name / product name, e.g. Code, PhpStorm, "
                          "AndroidStudio2026.2.2 (repeatable)")
     ap.add_argument("--dry-run", action="store_true")
+    ui.add_no_color_argument(ap)
     return ap
+
+
+def _row(action: str, value: object) -> None:
+    """One per-target result row: `backup`, `wrote` or `would write`."""
+    style = {"wrote": "green", "would write": "yellow"}.get(action, "dim")
+    ui.field(action, value, width=ROW_WIDTH, key_style=style)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
+    ui.configure(no_color=args.no_color)
+    ui.heading("Install (dry run - preview)" if args.dry_run else "Install")
 
     wanted = set(args.only) if args.only else None
     vscode = discover_targets(wanted)
@@ -197,34 +212,34 @@ def main(argv: list[str] | None = None) -> int:
         hint = f" (found: {found})" if found else ""
         for name in unknown:
             if is_jetbrains_name(name):
-                print(f"JetBrains IDE not installed: {name} (no config dir found - "
-                      f"if it is installed, start it once){hint}", file=sys.stderr)
+                ui.warning(f"JetBrains IDE not installed: {name} (no config dir found - "
+                           f"if it is installed, start it once){hint}")
             else:
-                print(f"unknown editor name: {name}{hint}", file=sys.stderr)
+                ui.warning(f"unknown editor name: {name}{hint}")
 
     candidates = vscode + jetbrains
     if not candidates:
-        print("no install target found: no VS Code-family editor config dirs "
-              f"(looked under {user_data_root()}"
-              + (", ~/.var/app, ~/snap" if SYSTEM == "Linux" else "")
-              + "), no JetBrains IDE config dirs "
-              f"(looked under {', '.join(map(str, resolve_keymap.jetbrains_config_homes())) or 'no config home'})",
-              file=sys.stderr)
+        ui.error("no install target found: no VS Code-family editor config dirs "
+                 f"(looked under {user_data_root()}"
+                 + (", ~/.var/app, ~/snap" if SYSTEM == "Linux" else "")
+                 + "), no JetBrains IDE config dirs "
+                 f"(looked under {', '.join(map(str, resolve_keymap.jetbrains_config_homes())) or 'no config home'})")
         return 1
 
     selected = select_targets(
         candidates, args, default=vscode,
         preselected=[i for i, t in enumerate(candidates) if t in vscode])
     if selected is None:
-        print("nothing selected - aborted.")
+        ui.note("nothing selected - aborted.", to_stdout=True)
         return 0
     if not selected and not vscode:
-        print("nothing written - JetBrains IDEs are only installed into on request. Use:")
+        ui.note("nothing written - JetBrains IDEs are only installed into on request. Use:",
+                to_stdout=True)
         for folder, _label, _dst in jetbrains:
-            print(f"  --only {folder}")
+            ui.line(f"--only {folder}")
         return 0
     if not selected:
-        print("no IDE selected - nothing to do.")
+        ui.note("no IDE selected - nothing to do.", to_stdout=True)
         return 0
 
     jetbrains_dsts = {t[2] for t in jetbrains}
@@ -241,49 +256,52 @@ def main(argv: list[str] | None = None) -> int:
         except SystemExit as exc:
             if not args.dry_run:
                 raise
-            print(f"note: {exc}", file=sys.stderr)
+            ui.note(exc)
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     wrote_vscode = wrote_jetbrains = 0
     for _folder, label, dst in selected_vscode:
         if args.dry_run:
-            print(f"would write : {dst}   ({label})")
+            _row("would write", f"{dst}   ({label})")
             wrote_vscode += 1
             continue
         if dst.exists():
             backup = dst.with_name(f"keybindings.json.bak-{stamp}")
             shutil.copy2(dst, backup)
-            print(f"backup      : {backup}")
+            _row("backup", backup)
         shutil.copyfile(src, dst)
-        print(f"wrote       : {dst}   ({label})")
+        _row("wrote", f"{dst}   ({label})")
         wrote_vscode += 1
 
     for _folder, label, keymaps_dir in selected_jetbrains:
         if resolved is None:  # dry-run without a resolved keymap: name is not known yet
-            print(f"would write : {keymaps_dir}/<keymap> (ported).xml   ({label})")
+            _row("would write", f"{keymaps_dir}/<keymap> (ported).xml   ({label})")
             wrote_jetbrains += 1
             continue
         dst = jb_keymap.install_keymap(resolved, keymaps_dir, dry_run=True, stamp=stamp)
         if args.dry_run:
-            print(f"would write : {dst}   ({label})")
+            _row("would write", f"{dst}   ({label})")
             wrote_jetbrains += 1
             continue
         existed = dst.exists()
         jb_keymap.install_keymap(resolved, keymaps_dir, dry_run=False, stamp=stamp)
         if existed:
-            print(f"backup      : {dst.with_name(f'{dst.name}.bak-{stamp}')}")
-        print(f"wrote       : {dst}   ({label})")
+            _row("backup", dst.with_name(f"{dst.name}.bak-{stamp}"))
+        _row("wrote", f"{dst}   ({label})")
         wrote_jetbrains += 1
 
-    if not args.dry_run:
-        if wrote_vscode:
-            print(f"\ndone - {wrote_vscode} editor(s). Reload each window "
-                  f"(Developer: Reload Window) to pick up the changes.")
-        if wrote_jetbrains:
-            print(f"\ndone - {wrote_jetbrains} JetBrains IDE(s). Reopen Settings → Keymap "
-                  f"(restart a running IDE) and select the \"(ported)\" keymap.")
+    ui.blank()
+    if args.dry_run:
+        ui.note("dry run - nothing was installed", to_stdout=True)
+        return 0
+    if wrote_vscode:
+        ui.ok(f"done - {wrote_vscode} editor(s). Reload each window "
+              f"(Developer: Reload Window) to pick up the changes.")
+    if wrote_jetbrains:
+        ui.ok(f"done - {wrote_jetbrains} JetBrains IDE(s). Reopen Settings → Keymap "
+              f"(restart a running IDE) and select the \"(ported)\" keymap.")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    ui.run_cli(main)

@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import re
 import shutil
-import sys
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from pathlib import Path
 from xml.sax.saxutils import quoteattr, unescape
+
+import ui
 
 PORTED_SUFFIX = " (ported)"
 
@@ -70,8 +71,8 @@ def newest_keymap(paths: Iterable[Path]) -> Path | None:
     newest = max(candidates, key=lambda p: p.stat().st_mtime)
     if len(candidates) > 1:
         others = ", ".join(p.name for p in candidates if p != newest)
-        print(f"note: {len(candidates)} keymap files in source/; using newest "
-              f"'{newest.name}' (ignoring: {others})", file=sys.stderr)
+        ui.note(f"{len(candidates)} keymap files in source/; using newest "
+                f"'{newest.name}' (ignoring: {others})")
     return newest
 
 

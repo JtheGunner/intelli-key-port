@@ -50,6 +50,7 @@ from pathlib import Path
 
 import jb_keymap
 import kkato
+import ui
 
 ROOT = Path(__file__).resolve().parent
 SOURCE_DIR = ROOT / "source"
@@ -485,22 +486,25 @@ def main(argv: list[str] | None = None) -> int:
                     help="stack an override layer on top of overrides.jsonc: a bundled "
                          "one (layers/NAME.jsonc) or your own .jsonc file (repeatable, "
                          "applied in order)")
+    ui.add_no_color_argument(ap)
     args = ap.parse_args(argv)
+    ui.configure(no_color=args.no_color)
+    ui.heading("Generate")
     overrides = load_overrides(args.layer)
     source_xml = resolve_source_xml()
-    print(f"source: {source_xml.relative_to(ROOT)}")
-    print(f"layers: {' + '.join(overrides.layers)}")
+    res_dir, kk_ver, kk_src = kkato.resolve()
+    ui.fields([
+        ("source", source_xml.relative_to(ROOT)),
+        ("layers", " + ".join(overrides.layers)),
+        ("k--kato", f"{kk_src}  v{kk_ver}"),
+    ])
     if (sys.platform == "darwin" and "layer:windows-keymap" not in overrides.layers
             and is_ctrl_keymap(keymap_chain(source_xml))):
-        print("  hint: this is a Ctrl-based keymap - add `--layer windows-keymap` to keep "
-              "terminal control keys and drop the stock Cmd shortcuts", file=sys.stderr)
-
-    res_dir, kk_ver, kk_src = kkato.resolve()
-    print(f"k--kato: {kk_src}  v{kk_ver}")
+        ui.note("this is a Ctrl-based keymap - add `--layer windows-keymap` to keep "
+                "terminal control keys and drop the stock Cmd shortcuts")
     if kk_src.startswith("installed") and kk_ver != kkato.vendored_version():
-        print(f"  note: vendor/kkato is pinned at v{kkato.vendored_version()} - "
-              f"run `./port.py --sync-vendor` to refresh the offline fallback",
-              file=sys.stderr)
+        ui.note(f"vendor/kkato is pinned at v{kkato.vendored_version()} - "
+                f"run `./port.py --sync-vendor` to refresh the offline fallback")
 
     manual_action_command = overrides.manual_action_command
     base_entries = overrides.entries
@@ -640,26 +644,33 @@ def main(argv: list[str] | None = None) -> int:
         encoding="utf-8",
     )
 
-    print(f"generated {len(generated)} entries + {len(base_entries)} curated -> {OUT_KEYBINDINGS.name}")
-    print(f"report -> {OUT_REPORT.name}  "
-          f"(unmapped={len(set(rep_unmapped))}, covered={len(set(rep_covered))}, "
-          f"badkey={len(set(rep_badkey))}, mouse={len(set(rep_mouse))}, "
-          f"conflicts: order-resolved={len(order_resolved)}, "
-          f"unresolved={len(hard_conflicts)}, overridden={len(soft_conflicts)})")
+    ui.blank()
+    ui.ok(f"generated {len(generated)} entries + {len(base_entries)} curated -> {OUT_KEYBINDINGS.name}")
+    ui.ok(f"report -> {OUT_REPORT.name}")
+    ui.blank()
+    ui.fields([
+        ("unmapped", len(set(rep_unmapped))),
+        ("covered", len(set(rep_covered))),
+        ("badkey", len(set(rep_badkey))),
+        ("mouse", len(set(rep_mouse))),
+        ("conflicts", f"order-resolved={len(order_resolved)}, "
+                      f"unresolved={len(hard_conflicts)}, overridden={len(soft_conflicts)}"),
+    ])
 
     for key, win, lose in order_resolved:
-        print(f"  keymap order: {key} -> kept {win}, dropped {lose}")
+        ui.line(f"keymap order: {key} -> kept {win}, dropped {lose}")
 
     if hard_conflicts:
-        print(f"WARNING: {len(hard_conflicts)} key(s) bound to 2+ commands with no "
-              f"curated winner (see {OUT_REPORT.name} 'Key conflicts'):", file=sys.stderr)
+        lines = [f"{len(hard_conflicts)} key(s) bound to 2+ commands with no "
+                 f"curated winner (see {OUT_REPORT.name} 'Key conflicts'):"]
         for key, binds in hard_conflicts:
             cmds = ", ".join(sorted({c for c, _, _ in binds}))
-            print(f"  {key}  ->  {cmds}", file=sys.stderr)
-        print("  resolve by adding an entry to a layer's `entries`, or the "
-              "IntelliJ action to its `dropActions`.", file=sys.stderr)
+            lines.append(f"{key}  ->  {cmds}")
+        lines.append("resolve by adding an entry to a layer's `entries`, or the "
+                     "IntelliJ action to its `dropActions`.")
+        ui.warning("\n".join(lines))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    ui.run_cli(main)
